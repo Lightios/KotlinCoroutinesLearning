@@ -74,9 +74,9 @@ suspend fun scenario9() {
 // long waiting successful jobs are cancelled, error is thrown -> same as scenario 8
 suspend fun scenario10() {
     coroutineScope {
-        val a = async { successfulJob(1.seconds) }
-        val b = async { successfulJob(3.seconds) }
-        val c = async { successfulJob(4.seconds) }
+        async { successfulJob(1.seconds) }
+        async { successfulJob(3.seconds) }
+        async { successfulJob(4.seconds) }
         val d = async { failingJob(2.seconds) }
 
         try { d.await() } catch (e: Throwable) { println("d failed: $e") }
@@ -86,9 +86,9 @@ suspend fun scenario10() {
 // error is NOT thrown, all jobs finish -> same as scenario 9
 suspend fun scenario11() {
     supervisorScope {
-        val a = async { successfulJob(1.seconds) }
-        val b = async { successfulJob(3.seconds) }
-        val c = async { successfulJob(4.seconds) }
+        async { successfulJob(1.seconds) }
+        async { successfulJob(3.seconds) }
+        async { successfulJob(4.seconds) }
         val d = async { failingJob(2.seconds) }
 
         try { d.await() } catch (e: Throwable) { println("d failed: $e") }

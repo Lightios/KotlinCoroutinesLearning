@@ -4,6 +4,9 @@ Text resources that I used:
 - https://kotlinlang.org/docs/coroutines-cancellation.html
 - https://kotlinlang.org/docs/coroutines-flow.html
 - https://developer.android.com/kotlin/flow/stateflow-and-sharedflow
+- https://kotlinlang.org/docs/shared-mutable-state-and-concurrency.html
+- https://blog.acolyer.org/2015/01/15/the-tail-at-scale/
+- https://kotlinlang.org/docs/select-expression.html
 
 Video guides that I used:
 
@@ -78,11 +81,27 @@ Video guides that I used:
 **Stretch goal:** Use `select {}` to handle multiple channels (e.g., a priority queue plus a normal queue).
 **Resume value:** Channels + worker pools is a classic concurrency interview question, made concrete.
 
-### Project 9: Parallel API Aggregator
-**Concepts:** `coroutineScope`, `supervisorScope`, `async`/`awaitAll`, structured concurrency for fan-out requests, partial failure handling.
-**Description:** Build a "dashboard" that calls 4–5 independent fake APIs (weather, news, stocks, sports) concurrently and combines results into a single summary object, gracefully handling if one or two of the calls fail without failing the whole dashboard.
-**Deliverable:** CLI app producing a combined report; include timing to show the calls ran in parallel, not sequentially.
-**Resume value:** This mirrors real backend/Android use cases — combining multiple network calls efficiently and safely.
+### Project 9: Bounded, Racing API Aggregator
+
+**Concepts:** `Semaphore` (concurrency limiting), `select {}` for racing coroutines, `async(start = LAZY)`, `NonCancellable` cleanup, `supervisorScope` for partial failure — all genuinely new beyond Projects 1–8.
+
+**Description:** Build an aggregator that queries a *dynamic* list of sources (say, 20 simulated endpoints, not a fixed 4–5) and combines the results — but with two twists that force new APIs:
+
+1. **Bounded concurrency.** You're not allowed to hit more than N sources at once (simulate rate-limited APIs). Use a `Semaphore(N)` to throttle how many of the 20 calls run concurrently, and log when a call is waiting for a permit vs actively running. This is the first time you'll deal with limiting fan-out instead of just firing everything at once.
+
+2. **Racing / quorum resolution.** For at least one piece of data (e.g., "current price"), call 3 mirror endpoints that return the same kind of data and use `select {}` to take whichever responds first, then **cancel the losers**. Separately, implement a "quorum" mode: wait for the first 2 out of 3 mirrors to agree/respond before proceeding, instead of waiting for all of them.
+
+Wrap it in `supervisorScope` so a source that fails entirely doesn't take down the others, and use `withContext(NonCancellable)` in a `finally` block to make sure any per-call cleanup (e.g., "closing a connection") always runs even if that call was cancelled by the race.
+
+**Deliverable:** CLI app that:
+- Fans out to 20 sources with a configurable concurrency cap
+- Logs permit acquisition/wait times per source
+- Demonstrates the race (winner wins, losers get cancelled + cleaned up)
+- Produces a combined report with timing showing (a) how the semaphore cap affected total wall-clock time, and (b) how much faster the racing endpoint was vs waiting for all 3 mirrors
+
+**Stretch goal:** Make the semaphore permit count adjustable at runtime (e.g., simulate an API telling you to back off — dynamically shrink the permit pool), and watch in-flight calls respect the new limit.
+
+**Resume value:** Bounded fan-out and race-with-cancellation are things a lot of mid-level devs *haven't* built by hand — they usually just reach for a library. Demonstrating you understand what's happening underneath is a real differentiator over "I called five things with async."
 
 ### Project 10: Testing Coroutines (Testing Suite for Projects 6–9)
 **Concepts:** `kotlinx-coroutines-test`, `runTest`, `TestDispatcher`, `advanceTimeBy`/`advanceUntilIdle`, `Turbine` library for Flow testing.
